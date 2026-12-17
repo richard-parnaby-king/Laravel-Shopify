@@ -110,10 +110,13 @@ Listeners that throw during a webhook cause a `500`, so Shopify retries; queue l
 
 ```bash
 composer install
-composer test
+composer test      # PHPUnit
+composer analyse   # PHPStan / Larastan
+composer lint      # Pint, check only
+composer format    # Pint, apply fixes
 ```
 
-The suite uses Orchestra Testbench; unit tests for the signing code have no framework dependency.
+The suite uses Orchestra Testbench; unit tests for the signing code have no framework dependency. CI runs the same commands, plus a weekly `composer audit`, and tagging `v*` publishes a GitHub release once the tests pass.
 
 ## License
 
