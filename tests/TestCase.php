@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RichardParnabyKing\LaravelShopify\Tests;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Orchestra\Testbench\TestCase as Orchestra;
 use RichardParnabyKing\LaravelShopify\Models\Shop;
@@ -16,6 +17,14 @@ abstract class TestCase extends Orchestra
 
     protected const SECRET = 'test-secret';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        URL::forceRootUrl('https://app.test');
+        URL::forceScheme('https');
+    }
+
     protected function getPackageProviders($app): array
     {
         return [ShopifyServiceProvider::class];
@@ -26,6 +35,7 @@ abstract class TestCase extends Orchestra
         $app['config']->set('database.default', 'testing');
         $app['config']->set('cache.default', 'array');
         $app['config']->set('app.url', 'https://app.test');
+        $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('a', 32)));
         $app['config']->set('shopify.api_key', 'test-key');
         $app['config']->set('shopify.api_secret', self::SECRET);
         $app['config']->set('shopify.scopes', ['read_products', 'write_orders']);

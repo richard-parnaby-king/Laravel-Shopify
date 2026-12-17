@@ -5,18 +5,19 @@ declare(strict_types=1);
 namespace RichardParnabyKing\LaravelShopify\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
  * @property string $domain
  * @property string|null $access_token
  * @property string|null $refresh_token
- * @property \Illuminate\Support\Carbon|null $access_token_expires_at
- * @property \Illuminate\Support\Carbon|null $refresh_token_expires_at
+ * @property Carbon|null $access_token_expires_at
+ * @property Carbon|null $refresh_token_expires_at
  * @property string|null $scopes
  * @property int $token_version
- * @property \Illuminate\Support\Carbon|null $installed_at
- * @property \Illuminate\Support\Carbon|null $uninstalled_at
+ * @property Carbon|null $installed_at
+ * @property Carbon|null $uninstalled_at
  */
 class Shop extends Model
 {

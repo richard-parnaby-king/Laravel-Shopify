@@ -29,7 +29,7 @@ final class ShopDomainTest extends TestCase
     #[Test]
     public function it_normalizes_case_and_whitespace(): void
     {
-        $this->assertSame('acme.myshopify.com', ShopDomain::normalize("  ACME.myshopify.com "));
+        $this->assertSame('acme.myshopify.com', ShopDomain::normalize('  ACME.myshopify.com '));
     }
 
     #[Test]

@@ -14,6 +14,5 @@ final readonly class AdminTokenIssued
     public function __construct(
         public Shop $shop,
         public int $expiresAt,
-    ) {
-    }
+    ) {}
 }

@@ -17,6 +17,5 @@ final readonly class PreUninstall
     public function __construct(
         public Shop $shop,
         public string $source,
-    ) {
-    }
+    ) {}
 }

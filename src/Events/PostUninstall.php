@@ -14,6 +14,5 @@ final readonly class PostUninstall
     public function __construct(
         public Shop $shop,
         public string $source,
-    ) {
-    }
+    ) {}
 }

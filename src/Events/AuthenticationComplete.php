@@ -17,6 +17,5 @@ final readonly class AuthenticationComplete
         public bool $isReinstall,
         /** @var list<string> */
         public array $grantedScopes,
-    ) {
-    }
+    ) {}
 }

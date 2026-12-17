@@ -15,8 +15,7 @@ class UninstallService
     public function __construct(
         private readonly ShopStore $shops,
         private readonly Dispatcher $events,
-    ) {
-    }
+    ) {}
 
     /**
      * Idempotent: Shopify can redeliver app/uninstalled, and an unknown or

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RichardParnabyKing\LaravelShopify;
 
 use Illuminate\Contracts\Config\Repository as Config;
+use Illuminate\Database\Eloquent\Builder;
 use RichardParnabyKing\LaravelShopify\Models\Shop;
 
 /**
@@ -13,9 +14,7 @@ use RichardParnabyKing\LaravelShopify\Models\Shop;
  */
 class ShopStore
 {
-    public function __construct(private readonly Config $config)
-    {
-    }
+    public function __construct(private readonly Config $config) {}
 
     public function find(string $domain): ?Shop
     {
@@ -88,7 +87,8 @@ class ShopStore
         return $this->config->get('shopify.models.shop', Shop::class);
     }
 
-    private function query(): \Illuminate\Database\Eloquent\Builder
+    /** @return Builder<Shop> */
+    private function query(): Builder
     {
         return $this->modelClass()::query();
     }

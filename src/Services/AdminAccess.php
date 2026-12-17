@@ -20,8 +20,7 @@ class AdminAccess
         private readonly AdminTokenManager $tokens,
         private readonly Dispatcher $events,
         private readonly Config $config,
-    ) {
-    }
+    ) {}
 
     /**
      * @return array{token: string, expires_at: int}

@@ -21,8 +21,7 @@ class VerifyAdminToken
     public function __construct(
         private readonly AdminTokenManager $tokens,
         private readonly ShopStore $shops,
-    ) {
-    }
+    ) {}
 
     public function handle(Request $request, Closure $next): Response
     {

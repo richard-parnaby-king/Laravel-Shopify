@@ -31,8 +31,7 @@ class WebhookRegistrar
     public function __construct(
         private readonly Config $config,
         private readonly LoggerInterface $logger,
-    ) {
-    }
+    ) {}
 
     public function registerAppUninstalled(Shop $shop): bool
     {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace RichardParnabyKing\LaravelShopify\Services;
 
 use Illuminate\Cache\Repository as Cache;
+use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Events\Dispatcher;
@@ -36,8 +37,7 @@ class OAuthService
         private readonly Dispatcher $events,
         private readonly ShopStore $shops,
         private readonly WebhookRegistrar $webhooks,
-    ) {
-    }
+    ) {}
 
     /**
      * Step 1: validate the install request and build the Shopify consent URL.
@@ -177,7 +177,13 @@ class OAuthService
      */
     public function refreshAccessToken(Shop $shop): Shop
     {
-        $lock = $this->cache->lock('shopify:refresh:'.$shop->domain, 30);
+        $store = $this->cache->getStore();
+
+        if (! $store instanceof LockProvider) {
+            throw new TokenException('The configured cache store does not support locks, which token refresh requires.');
+        }
+
+        $lock = $store->lock('shopify:refresh:'.$shop->domain, 30);
 
         try {
             $lock->block(10);

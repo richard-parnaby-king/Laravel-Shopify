@@ -13,6 +13,5 @@ final readonly class AccessTokenRefreshed
 {
     public function __construct(
         public Shop $shop,
-    ) {
-    }
+    ) {}
 }

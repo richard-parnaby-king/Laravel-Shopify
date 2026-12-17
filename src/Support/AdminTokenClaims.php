@@ -12,6 +12,5 @@ final readonly class AdminTokenClaims
         public int $expiresAt,
         public string $id,
         public int $version,
-    ) {
-    }
+    ) {}
 }
