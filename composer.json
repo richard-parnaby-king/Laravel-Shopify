@@ -1,0 +1,41 @@
+{
+    "name": "richard-parnaby-king/laravel-shopify",
+    "description": "Laravel utility package: Shopify OAuth install, expiring access tokens, uninstall handling and mandatory GDPR webhooks for self-hosted apps.",
+    "keywords": ["laravel", "shopify", "oauth", "webhooks", "gdpr"],
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-json": "*",
+        "ext-openssl": "*",
+        "laravel/framework": "^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "RichardParnabyKing\\LaravelShopify\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RichardParnabyKing\\LaravelShopify\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "RichardParnabyKing\\LaravelShopify\\ShopifyServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
