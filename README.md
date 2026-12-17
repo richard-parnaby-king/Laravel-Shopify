@@ -8,7 +8,7 @@ A small utility package for Laravel apps that you host yourself and distribute t
 - Uninstall handling (`app/uninstalled`)
 - The three mandatory GDPR webhooks (`customers/data_request`, `customers/redact`, `shop/redact`)
 
-It is not a full app: no UI, no Admin API client, no billing. Requires PHP 8.3+ and Laravel 13.
+It is not a full app: no UI, no Admin API client, no billing. Requires PHP 8.3+ and a Laravel 13 application. The package depends on the individual `illuminate/*` components it uses rather than on `laravel/framework`; the global helpers it calls (`abort()`, `route()`, `redirect()` and friends) come from the host application's Foundation layer.
 
 ## Install
 
