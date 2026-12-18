@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 use RichardParnabyKing\LaravelShopify\Models\Shop;
+use RichardParnabyKing\LaravelShopify\Support\ShopifyTopic;
+use RichardParnabyKing\LaravelShopify\Webhooks\Handlers\AppUninstalledHandler;
+use RichardParnabyKing\LaravelShopify\Webhooks\Handlers\CustomerDataRequestHandler;
+use RichardParnabyKing\LaravelShopify\Webhooks\Handlers\CustomerRedactHandler;
+use RichardParnabyKing\LaravelShopify\Webhooks\Handlers\ShopRedactHandler;
 
 return [
 
@@ -113,13 +118,36 @@ return [
     |--------------------------------------------------------------------------
     */
     'webhooks' => [
-        // Subscribe to app/uninstalled through the Admin API after install.
-        // (Compliance topics cannot be subscribed via the API; declare them in
-        // shopify.app.toml - see the README.)
-        'register_app_uninstalled' => true,
+        /*
+        | Topic => handler class (or list of classes, run in order). Handlers implement
+        | RichardParnabyKing\LaravelShopify\Contracts\WebhookHandler and are resolved from
+        | the container. Use ShopifyTopic constants, or plain strings such as 'orders/create'.
+        |
+        | The four entries below are the package's own uninstall and GDPR handling. Replace
+        | one to take over that topic, or list your class after the built-in one to add to it:
+        |
+        |     ShopifyTopic::APP_UNINSTALLED => [AppUninstalledHandler::class, MyCleanup::class],
+        |
+        | If you delete a built-in entry the package falls back to its built-in handler, so
+        | the mandatory topics are never left unhandled.
+        */
+        'handlers' => [
+            ShopifyTopic::APP_UNINSTALLED => AppUninstalledHandler::class,
+            ShopifyTopic::CUSTOMERS_DATA_REQUEST => CustomerDataRequestHandler::class,
+            ShopifyTopic::CUSTOMERS_REDACT => CustomerRedactHandler::class,
+            ShopifyTopic::SHOP_REDACT => ShopRedactHandler::class,
 
-        // Delete the shop record when shop/redact arrives. The ShopRedactRequested
-        // event fires first so listeners can purge their own data.
+            // ShopifyTopic::ORDERS_CREATE => \App\Shopify\OrderCreatedHandler::class,
+            // ShopifyTopic::PRODUCTS_UPDATE => [\App\Shopify\SyncProduct::class, \App\Shopify\BustCache::class],
+        ],
+
+        // After install, subscribe the shop (Admin GraphQL API) to every handled topic except
+        // the compliance ones, which cannot be subscribed through the API: declare those in
+        // shopify.app.toml (see the README).
+        'register_on_install' => true,
+
+        // Delete the shop record when shop/redact arrives (ShopRedactHandler). The
+        // ShopRedactRequested event fires first so listeners can purge their own data.
         'delete_shop_on_redact' => true,
     ],
 

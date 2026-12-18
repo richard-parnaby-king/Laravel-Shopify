@@ -46,7 +46,7 @@ api_version = "2026-10"
   uri = "https://your-app.example.com/shopify/webhooks"
 ```
 
-`app/uninstalled` is subscribed automatically after each install through the Admin GraphQL API (disable with `shopify.webhooks.register_app_uninstalled`).
+Every other topic you handle (including `app/uninstalled`) is subscribed automatically after each install through the Admin GraphQL API (disable with `shopify.webhooks.register_on_install`). Compliance topics are never subscribed that way.
 
 ## How it works
 
@@ -75,9 +75,57 @@ Route::middleware('shopify.admin')->group(function () {
 
 The token is also accepted as `Authorization: Bearer <token>`. Expired, forged, unknown-shop and post-uninstall tokens get a `401`; uninstalling bumps `token_version`, which kills every outstanding token.
 
+**Webhook handlers.** Every topic is routed through one config map, `shopify.webhooks.handlers`, in the form `ShopifyTopic::TOPIC => HandlerClass::class`. Uninstall and the GDPR topics are ordinary entries in that map (see below), so you customise them the same way as your own topics. Run `php artisan vendor:publish --tag=shopify-config` to get the file.
+
 **Uninstall.** `app/uninstalled` fires `PreUninstall`, then wipes the tokens and sets `uninstalled_at`, then fires `PostUninstall`. It is idempotent: redelivered webhooks and unknown shops are no-ops. Note that by the time Shopify sends this webhook the access token is already revoked, so use `PreUninstall` for local cleanup, not API calls.
 
 **GDPR.** Every webhook is authenticated by the HMAC of the raw body (`401` otherwise, as Shopify requires). Valid requests fire `CustomerDataRequested`, `CustomerRedactRequested` or `ShopRedactRequested` and return `200`. The package stores no customer data, so **you must listen to these events** and do the actual export/erasure. `shop/redact` also deletes the package's `Shop` row after the event (disable with `shopify.webhooks.delete_shop_on_redact`).
+
+## Custom webhook handlers
+
+```php
+// config/shopify.php
+use RichardParnabyKing\LaravelShopify\Support\ShopifyTopic;
+
+'webhooks' => [
+    'handlers' => [
+        // built-ins (keep these, or replace them to take over a topic)
+        ShopifyTopic::APP_UNINSTALLED        => AppUninstalledHandler::class,
+        ShopifyTopic::CUSTOMERS_DATA_REQUEST => CustomerDataRequestHandler::class,
+        ShopifyTopic::CUSTOMERS_REDACT       => CustomerRedactHandler::class,
+        ShopifyTopic::SHOP_REDACT            => ShopRedactHandler::class,
+
+        // yours
+        ShopifyTopic::ORDERS_CREATE   => \App\Shopify\OrderCreatedHandler::class,
+        ShopifyTopic::PRODUCTS_UPDATE => [\App\Shopify\SyncProduct::class, \App\Shopify\BustCache::class],
+    ],
+],
+```
+
+```php
+namespace App\Shopify;
+
+use RichardParnabyKing\LaravelShopify\Contracts\WebhookHandler;
+use RichardParnabyKing\LaravelShopify\Webhooks\Webhook;
+
+class OrderCreatedHandler implements WebhookHandler
+{
+    public function __construct(private OrderImporter $importer) {}   // resolved from the container
+
+    public function handle(Webhook $webhook): void
+    {
+        // $webhook->topic ('ORDERS_CREATE'), ->rawTopic ('orders/create'), ->shopDomain,
+        // ->payload, ->webhookId, ->apiVersion
+        ImportOrder::dispatch($webhook->shopDomain, $webhook->payload);   // keep this fast: queue the work
+    }
+}
+```
+
+- **Topics:** `ShopifyTopic` holds a constant for every topic in Shopify's Admin GraphQL topic list plus the three compliance topics. They are plain constants, not an enum, because enum cases cannot be array keys. Any spelling works as a key (`ShopifyTopic::ORDERS_CREATE`, `'orders/create'`, `'orders_create'`), so a topic Shopify adds tomorrow works as a string before the constants catch up.
+- **Replace or add:** a handler listed for a built-in topic replaces the built-in behaviour. To keep it, list the built-in class first: `[AppUninstalledHandler::class, MyCleanup::class]`.
+- **Safety net:** delete a built-in entry (or leave its list empty) and the package falls back to the built-in handler, so uninstall and the mandatory GDPR topics are never left unhandled.
+- **Failures:** handlers run in order. A thrown exception, or a class that does not implement `WebhookHandler`, gives a `500` so Shopify retries.
+- **Subscriptions:** after install, the shop is subscribed to every handled topic except the compliance ones. Declare new topics you add in `shopify.app.toml` too if you manage subscriptions there.
 
 ## Events
 
@@ -90,6 +138,7 @@ All in `RichardParnabyKing\LaravelShopify\Events`:
 | `AuthenticationFailed(shopDomain, reason, exception)` | Install/callback validation or token exchange failed |
 | `AccessTokenRefreshed(shop)` | Expiring offline token was refreshed |
 | `AdminTokenIssued(shop, expiresAt)` | An admin page token was issued |
+| `WebhookReceived(webhook)` | A verified webhook that has a handler, before the handlers run |
 | `PreUninstall(shop, source)` | Before credentials are wiped |
 | `PostUninstall(shop, source)` | After credentials are wiped |
 | `CustomerDataRequested(shopDomain, payload)` | GDPR `customers/data_request` |
@@ -100,6 +149,7 @@ Listeners that throw during a webhook cause a `500`, so Shopify retries; queue l
 
 ## Design notes
 
+- **No Shopify SDK dependency.** `shopify/shopify-api` is abandoned and `shopify/shopify-app-php` does not cover the OAuth install, topic routing or GDPR handling this package provides, so signing, token and webhook code lives here (about 200 lines, covered by tests).
 - **Services are not singletons** and the HTTP client and dispatcher are resolved per use, so `Http::fake()` and `Event::fake()` always apply.
 - **State lives in the cache, not the session**, so the flow works in embedded/iframe contexts where session cookies are unreliable.
 - **Token requests are never retried**: authorization codes are single use and refresh tokens rotate.

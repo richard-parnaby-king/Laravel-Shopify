@@ -121,7 +121,7 @@ class OAuthService
             $isReinstall = $this->shops->find($domain) !== null;
             $shop = $this->shops->storeGrant($domain, $grant, isInstall: true);
 
-            $this->webhooks->registerAppUninstalled($shop);
+            $this->webhooks->registerConfigured($shop);
 
             $this->events->dispatch(new AuthenticationComplete($shop, $isReinstall, $shop->scopeList()));
 

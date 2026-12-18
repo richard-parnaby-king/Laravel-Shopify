@@ -8,12 +8,15 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
 use RichardParnabyKing\LaravelShopify\Events\AdminTokenIssued;
 use RichardParnabyKing\LaravelShopify\Events\AuthenticationComplete;
 use RichardParnabyKing\LaravelShopify\Events\AuthenticationFailed;
 use RichardParnabyKing\LaravelShopify\Events\InstallationStarted;
 use RichardParnabyKing\LaravelShopify\Models\Shop;
+use RichardParnabyKing\LaravelShopify\Support\ShopifyTopic;
+use RichardParnabyKing\LaravelShopify\Tests\Fixtures\RecordingHandler;
 use RichardParnabyKing\LaravelShopify\Tests\TestCase;
 
 final class InstallFlowTest extends TestCase
@@ -139,6 +142,61 @@ final class InstallFlowTest extends TestCase
             && $e->shop->is($shop)
             && $e->grantedScopes === ['read_products', 'write_orders']);
         Event::assertDispatched(AdminTokenIssued::class);
+    }
+
+    private function graphqlTopics(): array
+    {
+        return Http::recorded(fn (HttpRequest $r) => str_ends_with($r->url(), '/graphql.json'))
+            ->map(fn (array $pair) => $pair[0]->data()['variables']['topic'])
+            ->sort()
+            ->values()
+            ->all();
+    }
+
+    #[Test]
+    public function install_subscribes_to_every_handled_topic_except_compliance_ones(): void
+    {
+        $this->fakeShopify();
+        config(['shopify.webhooks.handlers' => [
+            ShopifyTopic::ORDERS_CREATE => RecordingHandler::class,
+            'products/update' => RecordingHandler::class,
+            ShopifyTopic::SHOP_REDACT => RecordingHandler::class,
+        ]]);
+
+        $this->get($this->callbackUrl())->assertRedirect('/');
+
+        // app/uninstalled is always subscribed; GDPR topics never are.
+        $this->assertSame(['APP_UNINSTALLED', 'ORDERS_CREATE', 'PRODUCTS_UPDATE'], $this->graphqlTopics());
+    }
+
+    #[Test]
+    public function an_already_subscribed_topic_is_not_treated_as_a_failure(): void
+    {
+        Http::fake([
+            'acme.myshopify.com/admin/oauth/access_token' => Http::response(self::TOKEN_RESPONSE),
+            'acme.myshopify.com/admin/api/*/graphql.json' => Http::response([
+                'data' => ['webhookSubscriptionCreate' => ['userErrors' => [
+                    ['field' => ['webhookSubscription', 'callbackUrl'], 'message' => 'Address for this topic has already been taken'],
+                ]]],
+            ]),
+        ]);
+
+        Log::spy();
+
+        $this->get($this->callbackUrl())->assertRedirect('/');
+
+        Log::shouldNotHaveReceived('warning');
+    }
+
+    #[Test]
+    public function subscription_on_install_can_be_disabled(): void
+    {
+        $this->fakeShopify();
+        config(['shopify.webhooks.register_on_install' => false]);
+
+        $this->get($this->callbackUrl())->assertRedirect('/');
+
+        Http::assertNotSent(fn (HttpRequest $r) => str_ends_with($r->url(), '/graphql.json'));
     }
 
     #[Test]

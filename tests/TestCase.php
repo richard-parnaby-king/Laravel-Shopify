@@ -75,7 +75,7 @@ abstract class TestCase extends Orchestra
     /**
      * @param  array<string, mixed>  $payload
      */
-    protected function postWebhook(string $topic, array $payload, ?string $shop = 'acme.myshopify.com', ?string $hmac = null, ?string $rawBody = null): TestResponse
+    protected function postWebhook(string $topic, array $payload, ?string $shop = 'acme.myshopify.com', ?string $hmac = null, ?string $rawBody = null, array $headers = []): TestResponse
     {
         $body = $rawBody ?? json_encode($payload, JSON_THROW_ON_ERROR);
         $hmac ??= base64_encode(hash_hmac('sha256', $body, self::SECRET, true));
@@ -88,6 +88,10 @@ abstract class TestCase extends Orchestra
 
         if ($shop !== null) {
             $server['HTTP_X_SHOPIFY_SHOP_DOMAIN'] = $shop;
+        }
+
+        foreach ($headers as $name => $value) {
+            $server['HTTP_'.strtoupper(str_replace('-', '_', $name))] = $value;
         }
 
         return $this->call('POST', '/shopify/webhooks', [], [], [], $server, $body);

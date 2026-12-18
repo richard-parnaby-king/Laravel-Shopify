@@ -9,13 +9,16 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Psr\Log\LoggerInterface;
 use RichardParnabyKing\LaravelShopify\Models\Shop;
+use RichardParnabyKing\LaravelShopify\Support\ShopifyTopic;
+use RichardParnabyKing\LaravelShopify\Webhooks\WebhookDispatcher;
 
 /**
- * Subscribes to app/uninstalled after install. Failure is logged, never thrown:
- * a webhook hiccup must not abort an otherwise successful install.
+ * After install, subscribes the shop to every topic that has a handler in
+ * config('shopify.webhooks.handlers') (app/uninstalled always included). Failures are
+ * logged, never thrown: a webhook hiccup must not abort an otherwise successful install.
  *
  * The mandatory GDPR topics cannot be subscribed through the API; they are
- * declared in shopify.app.toml (see README).
+ * declared in shopify.app.toml (see README) and skipped here.
  */
 class WebhookRegistrar
 {
@@ -31,14 +34,31 @@ class WebhookRegistrar
     public function __construct(
         private readonly Config $config,
         private readonly LoggerInterface $logger,
+        private readonly WebhookDispatcher $dispatcher,
     ) {}
 
-    public function registerAppUninstalled(Shop $shop): bool
+    /**
+     * @return array<string, bool> topic => whether the subscription exists afterwards
+     */
+    public function registerConfigured(Shop $shop): array
     {
-        if (! $this->config->get('shopify.webhooks.register_app_uninstalled', true)) {
-            return false;
+        if (! $this->config->get('shopify.webhooks.register_on_install', true)) {
+            return [];
         }
 
+        $results = [];
+
+        foreach ($this->dispatcher->topics() as $topic) {
+            if (ShopifyTopic::isSubscribable($topic)) {
+                $results[$topic] = $this->subscribe($shop, $topic);
+            }
+        }
+
+        return $results;
+    }
+
+    private function subscribe(Shop $shop, string $topic): bool
+    {
         $version = $this->config->get('shopify.api_version');
 
         try {
@@ -50,26 +70,31 @@ class WebhookRegistrar
                 ->post("https://{$shop->domain}/admin/api/{$version}/graphql.json", [
                     'query' => self::MUTATION,
                     'variables' => [
-                        'topic' => 'APP_UNINSTALLED',
+                        'topic' => $topic,
                         'subscription' => ['uri' => route('shopify.webhooks'), 'format' => 'JSON'],
                     ],
                 ]);
         } catch (ConnectionException $e) {
-            $this->logger->warning('Shopify app/uninstalled webhook registration failed to connect.', [
+            $this->logger->warning('Shopify webhook registration failed to connect.', [
                 'shop' => $shop->domain,
+                'topic' => $topic,
                 'error' => $e->getMessage(),
             ]);
 
             return false;
         }
 
-        $errors = $response->json('data.webhookSubscriptionCreate.userErrors', []);
+        $errors = (array) $response->json('data.webhookSubscriptionCreate.userErrors', []);
 
-        if ($response->failed() || $response->json('errors') !== null || ! empty($errors)) {
-            $this->logger->warning('Shopify app/uninstalled webhook registration was rejected.', [
+        // Re-running the install for a shop that is already subscribed is fine.
+        $errors = array_filter($errors, static fn ($e): bool => ! str_contains(strtolower((string) ($e['message'] ?? '')), 'already been taken'));
+
+        if ($response->failed() || $response->json('errors') !== null || $errors !== []) {
+            $this->logger->warning('Shopify webhook registration was rejected.', [
                 'shop' => $shop->domain,
+                'topic' => $topic,
                 'status' => $response->status(),
-                'user_errors' => $errors,
+                'user_errors' => array_values($errors),
             ]);
 
             return false;

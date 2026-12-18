@@ -4,31 +4,22 @@ declare(strict_types=1);
 
 namespace RichardParnabyKing\LaravelShopify\Http\Controllers;
 
-use Illuminate\Contracts\Config\Repository as Config;
-use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use RichardParnabyKing\LaravelShopify\Events\CustomerDataRequested;
-use RichardParnabyKing\LaravelShopify\Events\CustomerRedactRequested;
-use RichardParnabyKing\LaravelShopify\Events\ShopRedactRequested;
 use RichardParnabyKing\LaravelShopify\Exceptions\InvalidShopException;
-use RichardParnabyKing\LaravelShopify\Services\UninstallService;
-use RichardParnabyKing\LaravelShopify\ShopStore;
 use RichardParnabyKing\LaravelShopify\Support\ShopDomain;
+use RichardParnabyKing\LaravelShopify\Support\ShopifyTopic;
+use RichardParnabyKing\LaravelShopify\Webhooks\Webhook;
+use RichardParnabyKing\LaravelShopify\Webhooks\WebhookDispatcher;
 
 /**
- * Single endpoint for app/uninstalled and the three mandatory GDPR topics.
- * The HMAC has already been verified by the shopify.webhook middleware.
+ * Single endpoint for every webhook topic. The HMAC has already been verified by the
+ * shopify.webhook middleware; which handler runs is decided by config('shopify.webhooks.handlers').
  */
 class WebhookController
 {
-    public function __invoke(
-        Request $request,
-        UninstallService $uninstall,
-        ShopStore $shops,
-        Dispatcher $events,
-        Config $config,
-    ): JsonResponse {
+    public function __invoke(Request $request, WebhookDispatcher $dispatcher): JsonResponse
+    {
         $payload = json_decode($request->getContent(), true);
 
         if (! is_array($payload)) {
@@ -41,31 +32,17 @@ class WebhookController
             return response()->json(['error' => 'Invalid shop domain.'], 400);
         }
 
-        switch ((string) $request->header('X-Shopify-Topic')) {
-            case 'app/uninstalled':
-                $uninstall->uninstall($domain, 'webhook');
-                break;
+        $rawTopic = (string) $request->header('X-Shopify-Topic');
 
-            case 'customers/data_request':
-                $events->dispatch(new CustomerDataRequested($domain, $payload));
-                break;
+        $handled = $dispatcher->dispatch(new Webhook(
+            topic: ShopifyTopic::normalize($rawTopic),
+            rawTopic: $rawTopic,
+            shopDomain: $domain,
+            payload: $payload,
+            webhookId: $request->header('X-Shopify-Webhook-Id'),
+            apiVersion: $request->header('X-Shopify-API-Version'),
+        ));
 
-            case 'customers/redact':
-                $events->dispatch(new CustomerRedactRequested($domain, $payload));
-                break;
-
-            case 'shop/redact':
-                $events->dispatch(new ShopRedactRequested($domain, $payload));
-
-                if ($config->get('shopify.webhooks.delete_shop_on_redact', true)) {
-                    $shops->delete($domain);
-                }
-                break;
-
-            default:
-                return response()->json(['status' => 'ignored']);
-        }
-
-        return response()->json(['status' => 'ok']);
+        return response()->json(['status' => $handled ? 'ok' : 'ignored']);
     }
 }
