@@ -1,0 +1,59 @@
+{
+    "name": "richard-parnaby-king/laravel-shopify",
+    "description": "Laravel utility package: Shopify OAuth install, expiring access tokens, uninstall handling and mandatory GDPR webhooks for self-hosted apps.",
+    "keywords": [
+        "laravel",
+        "shopify",
+        "oauth",
+        "webhooks",
+        "gdpr"
+    ],
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-json": "*",
+        "ext-openssl": "*",
+        "illuminate/cache": "^13.0",
+        "illuminate/contracts": "^13.0",
+        "illuminate/cookie": "^13.0",
+        "illuminate/database": "^13.0",
+        "illuminate/encryption": "^13.0",
+        "illuminate/http": "^13.0",
+        "illuminate/routing": "^13.0",
+        "illuminate/support": "^13.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pint": "^1.0",
+        "orchestra/testbench": "^11.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "RichardParnabyKing\\LaravelShopify\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "RichardParnabyKing\\LaravelShopify\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "RichardParnabyKing\\LaravelShopify\\ShopifyServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "test": "vendor/bin/phpunit",
+        "analyse": "vendor/bin/phpstan analyse --memory-limit=1G",
+        "lint": "vendor/bin/pint --test",
+        "format": "vendor/bin/pint"
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

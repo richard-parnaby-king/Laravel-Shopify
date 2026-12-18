@@ -1,0 +1,33 @@
+name: Security audit
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'   # Mondays 06:00 UTC
+  pull_request:
+    paths:
+      - composer.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      # Libraries do not commit composer.lock, so resolve one first.
+      - name: Resolve dependencies
+        run: composer update --prefer-stable --no-install --no-interaction --no-progress
+
+      - name: Audit for known vulnerabilities
+        run: composer audit --locked
